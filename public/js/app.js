@@ -38,6 +38,7 @@ const dom = {
   views: {
     home: $('#view-home'),
     search: $('#view-search'),
+    browse: $('#view-browse'),
     title: $('#view-title'),
     player: $('#view-player'),
   },
@@ -118,14 +119,25 @@ function fadeIn(root) {
 const href = {
   home: () => '#/',
   search: (q) => `#/search/${encodeURIComponent(q)}`,
+  // Only filters that differ from the defaults go in the URL.
+  browse: (type, filters = {}) => {
+    const qs = new URLSearchParams(Object.entries(filters).filter(([, v]) => v)).toString();
+    return `#/${type === 'tv' ? 'series' : 'movies'}${qs ? `?${qs}` : ''}`;
+  },
   title: (type, id, season) => (type === 'tv' && season ? `#/tv/${id}/season/${season}` : `#/${type}/${id}`),
   watch: (type, id, season, episode) =>
     (type === 'tv' ? `#/tv/${id}/watch/${season}/${episode}` : `#/movie/${id}/watch`),
 };
 
 function parseRoute(hash) {
-  const parts = hash.replace(/^#\/?/, '').split('/');
+  const [path, query = ''] = hash.replace(/^#\/?/, '').split('?');
+  const parts = path.split('/');
   const [head] = parts;
+
+  if ((head === 'movies' || head === 'series') && parts.length === 1) {
+    const type = head === 'series' ? 'tv' : 'movie';
+    return { name: 'browse', type, filters: parseFilters(type, query) };
+  }
 
   if (head === 'search') {
     let q = '';
@@ -148,6 +160,35 @@ function parseRoute(hash) {
   }
 
   return { name: 'home', invalid: Boolean(head) };
+}
+
+// TMDB genre ids; they differ between movies and series.
+const GENRES = {
+  movie: [[28, 'Action'], [12, 'Adventure'], [16, 'Animation'], [35, 'Comedy'], [80, 'Crime'], [99, 'Documentary'],
+    [18, 'Drama'], [10751, 'Family'], [14, 'Fantasy'], [36, 'History'], [27, 'Horror'], [10402, 'Music'],
+    [9648, 'Mystery'], [10749, 'Romance'], [878, 'Science fiction'], [53, 'Thriller'], [10752, 'War'], [37, 'Western']],
+  tv: [[10759, 'Action & adventure'], [16, 'Animation'], [35, 'Comedy'], [80, 'Crime'], [99, 'Documentary'],
+    [18, 'Drama'], [10751, 'Family'], [10762, 'Kids'], [9648, 'Mystery'], [10764, 'Reality'],
+    [10765, 'Sci-fi & fantasy'], [10768, 'War & politics'], [37, 'Western']],
+};
+const BROWSE_SORTS = [['', 'Most popular'], ['rating', 'Top rated'], ['newest', 'Newest']];
+const BROWSE_RATINGS = [9, 8, 7, 6, 5];
+const FIRST_YEAR = 1950;
+const thisYear = new Date().getFullYear();
+
+// Anything unrecognised is dropped, so a hand-edited URL still renders.
+function parseFilters(type, query) {
+  const q = new URLSearchParams(query);
+  const genre = toInt(q.get('genre'));
+  const year = toInt(q.get('year'));
+  const rating = toInt(q.get('rating'));
+  const sort = q.get('sort');
+  return {
+    genre: GENRES[type].some(([id]) => id === genre) ? genre : null,
+    year: year >= FIRST_YEAR && year <= thisYear ? year : null,
+    rating: BROWSE_RATINGS.includes(rating) ? rating : null,
+    sort: BROWSE_SORTS.some(([key]) => key && key === sort) ? sort : null,
+  };
 }
 
 const navigate = (to, { replace = false } = {}) => {
@@ -189,7 +230,13 @@ function onRoute() {
   dom.searchInput.value = route.name === 'search' ? route.q : '';
   dom.searchClear.classList.toggle('hidden', !dom.searchInput.value);
 
-  const views = { home: renderHome, search: renderSearch, title: renderTitle, player: renderPlayer };
+  const navKey = route.name === 'home' ? 'home' : route.name === 'browse' ? route.type : null;
+  for (const link of $$('[data-nav]')) {
+    if (link.dataset.nav === navKey) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  }
+
+  const views = { home: renderHome, search: renderSearch, browse: renderBrowse, title: renderTitle, player: renderPlayer };
   views[route.name](route, prev);
 }
 
@@ -411,11 +458,11 @@ let homeBuilt = false;
 
 const ROWS = [
   { id: 'trending', title: 'Top 10 this week', sub: 'The most watched movies and series right now', url: '/api/trending', ranked: true },
-  { id: 'movies', title: 'Popular movies', sub: 'What people are watching in film this week', url: '/api/trending?type=movie' },
-  { id: 'series', title: 'Popular series', sub: 'The shows everyone is following this week', url: '/api/trending?type=tv' },
+  { id: 'movies', title: 'Popular movies', sub: 'What people are watching in film this week', url: '/api/trending?type=movie', more: 'movie' },
+  { id: 'series', title: 'Popular series', sub: 'The shows everyone is following this week', url: '/api/trending?type=tv', more: 'tv' },
 ];
 
-function rowHTML(id, title, inner, { ranked = false, sub = '' } = {}) {
+function rowHTML(id, title, inner, { ranked = false, sub = '', more = '' } = {}) {
   return `
     <section class="row" id="row-${id}" aria-labelledby="row-${id}-title">
       <div class="row-head">
@@ -423,6 +470,7 @@ function rowHTML(id, title, inner, { ranked = false, sub = '' } = {}) {
           <h2 class="row-title" id="row-${id}-title">${escape(title)}</h2>
           ${sub ? `<p class="row-sub">${escape(sub)}</p>` : ''}
         </div>
+        ${more ? `<a class="row-more" href="${href.browse(more)}">See all${icon('right')}</a>` : ''}
         <div class="row-nav">
           <button class="icon-btn" type="button" data-scroll="-1" aria-label="Scroll left" disabled>${icon('left')}</button>
           <button class="icon-btn" type="button" data-scroll="1" aria-label="Scroll right">${icon('right')}</button>
@@ -691,6 +739,120 @@ async function loadMore(btn) {
   } finally {
     btn.disabled = false;
     search.loading = false;
+  }
+}
+
+// ─── BROWSE ───
+
+// Movies and Series pages: a filterable grid backed by /api/discover. The
+// filters live in the URL, so a filtered list can be shared and Back works.
+const browse = { key: null, route: null, page: 0, totalPages: 0, keys: new Set(), loading: false };
+
+function discoverUrl({ type, filters }, page = 1) {
+  const q = new URLSearchParams({ type });
+  for (const [k, v] of Object.entries(filters)) if (v) q.set(k, v);
+  if (page > 1) q.set('page', page);
+  return `/api/discover?${q}`;
+}
+
+function selectHTML(name, label, options, value) {
+  return `
+    <label class="select">
+      <span class="visually-hidden">${label}</span>
+      <select name="${name}"${value ? ' class="is-set"' : ''}>
+        ${options.map(([v, text]) => `<option value="${v}"${String(v) === String(value ?? '') ? ' selected' : ''}>${escape(text)}</option>`).join('')}
+      </select>
+    </label>`;
+}
+
+function renderBrowse(route) {
+  showView('browse');
+  const key = href.browse(route.type, route.filters);
+  document.title = `${route.type === 'tv' ? 'Series' : 'Movies'} – Flix`;
+  if (browse.key === key && $('#browse-grid')) {
+    browse.route = route;
+    restoreScroll(route);
+    return;
+  }
+  // Changing a filter keeps you where you are; arriving fresh starts at the top.
+  if (browse.route?.type !== route.type) window.scrollTo(0, 0);
+  runBrowse(route, key);
+}
+
+async function runBrowse(route, key) {
+  Object.assign(browse, { key, route, page: 0, totalPages: 0, keys: new Set(), loading: true });
+  const { type, filters } = route;
+  const tv = type === 'tv';
+  const years = Array.from({ length: thisYear - FIRST_YEAR + 1 }, (_, i) => [thisYear - i, String(thisYear - i)]);
+  const active = Object.values(filters).some(Boolean);
+  const el = dom.views.browse;
+  el.innerHTML = `
+    <div class="page">
+      <div class="page-head">
+        <h1 class="page-title">${tv ? 'Series' : 'Movies'}</h1>
+        <span class="page-sub">${tv ? 'Every show in the catalogue, filtered your way' : 'Every film in the catalogue, filtered your way'}</span>
+      </div>
+      <form class="filters browse-filters" id="browse-filters" aria-label="Filters">
+        ${selectHTML('genre', 'Genre', [['', 'All genres'], ...GENRES[type]], filters.genre)}
+        ${selectHTML('year', 'Year', [['', 'Any year'], ...years], filters.year)}
+        ${selectHTML('rating', 'Rating', [['', 'Any rating'], ...BROWSE_RATINGS.map((r) => [r, `${r}+ rating`])], filters.rating)}
+        ${selectHTML('sort', 'Sort by', BROWSE_SORTS, filters.sort)}
+        ${active ? `<a class="filters-clear" href="${href.browse(type)}" data-replace>Clear filters</a>` : ''}
+      </form>
+      <div class="grid" id="browse-grid">${skeletonCards(18)}</div>
+      <div class="load-more hidden" id="browse-more-wrap">
+        <button class="btn btn-ghost" type="button" data-action="browse-more">Load more</button>
+      </div>
+    </div>`;
+
+  try {
+    const data = await api(discoverUrl(route));
+    if (browse.key !== key) return;
+    $('#browse-grid', el).innerHTML = '';
+    appendBrowse(data);
+  } catch (err) {
+    if (browse.key !== key) return;
+    browse.key = null;
+    $('#browse-grid', el).outerHTML = stateHTML("Couldn't load titles", err.message, 'retry-browse');
+  } finally {
+    if (browse.key === key) browse.loading = false;
+  }
+}
+
+function appendBrowse(data) {
+  const grid = $('#browse-grid');
+  const fresh = (data.results || []).filter((r) => !browse.keys.has(itemKey(r)));
+  fresh.forEach((r) => browse.keys.add(itemKey(r)));
+  const offset = grid.childElementCount;
+  grid.insertAdjacentHTML('beforeend', fresh.map((item, i) =>
+    cardHTML(item, { sub: yearOf(item) || ' ', eager: offset + i < 6, inGrid: true })).join(''));
+  fadeIn(grid);
+
+  browse.page = data.page || 1;
+  browse.totalPages = Math.min(data.total_pages || 1, 500);
+  $('#browse-more-wrap').classList.toggle('hidden', browse.page >= browse.totalPages);
+
+  if (!browse.keys.size) {
+    $('#browse-more-wrap').classList.add('hidden');
+    grid.outerHTML = stateHTML('Nothing matches these filters', 'Try a different genre, year or rating.');
+  }
+}
+
+async function loadMoreBrowse(btn) {
+  if (browse.loading || browse.page >= browse.totalPages) return;
+  const key = browse.key;
+  browse.loading = true;
+  btn.disabled = true;
+  btn.textContent = 'Loading…';
+  try {
+    const data = await api(discoverUrl(browse.route, browse.page + 1));
+    if (browse.key === key) appendBrowse(data);
+    btn.textContent = 'Load more';
+  } catch {
+    btn.textContent = 'Try again';
+  } finally {
+    btn.disabled = false;
+    browse.loading = false;
   }
 }
 
@@ -1129,10 +1291,20 @@ document.addEventListener('click', (e) => {
   if (!action) return;
   if (action === 'back') goBack();
   else if (action === 'load-more') loadMore(e.target.closest('button'));
+  else if (action === 'browse-more') loadMoreBrowse(e.target.closest('button'));
+  else if (action === 'retry-browse') { browse.key = null; renderBrowse(current); }
   else if (action === 'retry-search') { search.q = null; renderSearch(current); }
   else if (action === 'retry-home') { homeBuilt = false; renderHome(current); }
   else if (action === 'retry-title') { titlePage.key = null; renderTitle(current); }
   else if (action === 'retry-season') { titlePage.season = null; showTitleSeason(current); }
+});
+
+// Picking a filter rewrites the URL; the route change redraws the list.
+document.addEventListener('change', (e) => {
+  const form = e.target.closest?.('#browse-filters');
+  if (!form || current?.name !== 'browse') return;
+  const filters = Object.fromEntries(new FormData(form));
+  navigate(href.browse(current.type, filters), { replace: true });
 });
 
 // The hero advances when the current thumbnail's progress bar finishes.

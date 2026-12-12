@@ -94,6 +94,14 @@ function api(url) {
     const q = (url.searchParams.get('q') || '').toLowerCase();
     return list(TITLES.filter((t) => t[2].toLowerCase().includes(q)));
   }
+  if (path === '/api/discover') {
+    // Two pages, so "Load more" can be tried; a 9+ rating returns nothing.
+    const page = Number(url.searchParams.get('page')) || 1;
+    const type = url.searchParams.get('type');
+    const rows = url.searchParams.get('rating') === '9' ? [] : TITLES.filter((t) => t[1] === type);
+    const items = page === 1 ? rows : rows.map(([id, kind, title, ...rest]) => [id + 1e6, kind, `${title} II`, ...rest]);
+    return { ...list(items), page, total_pages: 2 };
+  }
   if ((m = path.match(/^\/api\/tv\/(\d+)\/season\/(\d+)$/))) return season(Number(m[2]));
   if ((m = path.match(/^\/api\/(movie|tv)\/(\d+)$/))) return details(m[1], Number(m[2]));
   return null;

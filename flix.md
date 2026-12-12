@@ -34,6 +34,7 @@ All routes are `GET`, return trimmed JSON, and are cached at the edge (`caches.d
 |-------|---------------|-------|
 | `/api/trending` | `/trending/all/week` | 1 h |
 | `/api/search?q=&page=` | `/search/multi` | 10 min |
+| `/api/discover?type=&genre=&year=&rating=&sort=&page=` | `/discover/movie` · `/discover/tv` | 1 h |
 | `/api/movie/:id` | `/movie/:id` | 6 h |
 | `/api/tv/:id` | `/tv/:id` | 6 h |
 | `/api/tv/:id/season/:n` | `/tv/:id/season/:n` | 6 h |
@@ -59,6 +60,7 @@ On a `401` with `challenge`, the client loads Turnstile, renders the widget in a
 ### Views
 - **Home**: a hero that cycles through the week's top five titles (thumbnails pick one; hovering pauses it; it doesn't auto-advance under reduced motion), then Continue watching, a ranked Top 10, Popular movies and Popular series as horizontal rows.
 - **Search**: a poster grid with "Load more", and All / Movies / Series filters when the results mix both kinds.
+- **Movies / Series**: a poster grid from `/api/discover` with genre, year, rating and sort filters and "Load more". The filters live in the URL. "Top rated" and "Newest" carry a minimum vote count server-side, so they don't fill with obscure entries.
 - **Title page** (movies and series): backdrop, poster, rating, year, runtime or season count, genres and overview. The play button says "Continue S·E" when you've already started a series. Series get season pills and an episode list with thumbnails, and upcoming episodes show "Airs …".
 - **Player**: a theater-style 16:9 frame, server switcher, Next episode (button or `N`), and the season's episodes underneath.
 
@@ -69,12 +71,13 @@ Everything comes from the URL hash. `onRoute()` (on `hashchange`) parses it and 
 |------|------|
 | `#/` | Home |
 | `#/search/{query}` | Search results |
+| `#/movies` · `#/series`, with optional `?genre=&year=&rating=&sort=` | Browse |
 | `#/movie/{id}` | Movie title page |
 | `#/tv/{id}` · `#/tv/{id}/season/{n}` | Series title page |
 | `#/movie/{id}/watch` | Movie player |
 | `#/tv/{id}/watch/{season}/{episode}` | Episode player |
 
-API responses are memoized for the page's lifetime (`api()`), and hovering a card prefetches its details. Scroll positions are restored on back and forward. Keyboard: `/` focuses search, `Esc` goes back, and `N` plays the next episode.
+API responses are memoized for the page's lifetime (`api()`), and hovering a card prefetches its details. Scroll positions are restored on back and forward. The top bar links Home, Movies and Series; on phones the same links are a bottom tab bar. Keyboard: `/` focuses search, `Esc` goes back, and `N` plays the next episode.
 
 ### Player
 - Each source in `SOURCES` builds a movie or TV embed URL from TMDB ids.

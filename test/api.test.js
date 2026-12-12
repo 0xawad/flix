@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 import { shapes, tmdbFetch, validateInt } from '../lib/tmdb.js';
 import { onRequest as middleware } from '../functions/api/_middleware.js';
+import { onRequest as discover } from '../functions/api/discover.js';
 import { onRequest as search } from '../functions/api/search.js';
 import { onRequest as season } from '../functions/api/tv/[id]/season/[num].js';
 import { onRequest as trending } from '../functions/api/trending.js';
@@ -136,6 +137,42 @@ test('trending accepts a media type', async () => {
   assert.equal((await res.json()).results[0].media_type, 'movie');
   await trending(ctx('https://f.test/api/trending'));
   assert.match(calls[1].url, /\/trending\/all\/week/);
+});
+
+test('discover validates its filters', async () => {
+  mockTmdb();
+  const bad = ['', '?type=person', '?type=movie&sort=random', '?type=movie&genre=abc', '?type=movie&year=1800',
+    '?type=movie&year=9999', '?type=movie&rating=10', '?type=movie&rating=0', '?type=tv&page=501'];
+  for (const qs of bad) {
+    const res = await discover(ctx(`https://flix.test/api/discover${qs}`));
+    assert.equal(res.status, 400, qs);
+  }
+  assert.equal(calls.length, 0);
+});
+
+test('discover maps filters to TMDB parameters per type', async () => {
+  mockTmdb(200, { page: 1, total_pages: 3, results: [{ id: 7, title: 'A' }] });
+  const movie = await discover(ctx('https://flix.test/api/discover?type=movie&genre=28&year=2020&rating=7&sort=rating&page=2'));
+  assert.equal(movie.status, 200);
+  assert.equal((await movie.json()).results[0].media_type, 'movie');
+  const m = new URL(calls[0].url);
+  assert.equal(m.pathname, '/3/discover/movie');
+  assert.equal(m.searchParams.get('with_genres'), '28');
+  assert.equal(m.searchParams.get('primary_release_year'), '2020');
+  assert.equal(m.searchParams.get('vote_average.gte'), '7');
+  assert.equal(m.searchParams.get('vote_count.gte'), '300');
+  assert.equal(m.searchParams.get('sort_by'), 'vote_average.desc');
+  assert.equal(m.searchParams.get('page'), '2');
+  assert.equal(m.searchParams.get('include_adult'), 'false');
+
+  await discover(ctx('https://flix.test/api/discover?type=tv&year=2020&rating=8&sort=newest'));
+  const t = new URL(calls[1].url);
+  assert.equal(t.pathname, '/3/discover/tv');
+  assert.equal(t.searchParams.get('first_air_date_year'), '2020');
+  assert.equal(t.searchParams.get('sort_by'), 'first_air_date.desc');
+  assert.match(t.searchParams.get('first_air_date.lte'), /^\d{4}-\d{2}-\d{2}$/);
+  assert.equal(t.searchParams.get('vote_count.gte'), '50');
+  assert.equal(t.searchParams.get('primary_release_year'), null);
 });
 
 test('season route rejects bad ids', async () => {

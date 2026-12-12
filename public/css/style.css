@@ -184,6 +184,26 @@ button { cursor: pointer; background: none; border: 0; }
   box-shadow: 0 0 12px var(--accent);
 }
 
+.nav { display: flex; gap: 4px; margin-left: 8px; }
+
+.nav-link {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--text-dim);
+  transition: color 0.2s ease, background 0.2s ease;
+}
+
+.nav-link:hover { color: var(--text); }
+.nav-link[aria-current='page'] { background: rgba(255, 255, 255, 0.1); color: var(--text); }
+
+/* Bottom tab bar, phones only (see the responsive block at the end). */
+.tabbar { display: none; }
+
 .search {
   position: relative;
   display: flex;
@@ -283,6 +303,32 @@ button { cursor: pointer; background: none; border: 0; }
 }
 
 .filters { margin-bottom: 26px; }
+
+.browse-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+.select select {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 38px;
+  max-width: 100%;
+  padding: 0 34px 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface) url('/img/chevron.svg') no-repeat right 13px center / 11px;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.select select:hover { background-color: var(--surface-hover); color: var(--text); }
+.select select.is-set { background-color: var(--accent-soft); border-color: rgba(34, 197, 94, 0.5); color: var(--accent); }
+.select option { background: var(--bg-2); color: var(--text); }
+
+.filters-clear { margin-left: 6px; font-size: 0.85rem; color: var(--text-dim); text-decoration: underline; text-underline-offset: 3px; }
+.filters-clear:hover { color: var(--text); }
 .filters .pill:disabled { opacity: 0.4; cursor: default; }
 .pill-count { margin-left: 7px; color: var(--text-dimmer); font-variant-numeric: tabular-nums; }
 .pill[aria-pressed='true'] .pill-count { color: inherit; opacity: 0.7; }
@@ -579,7 +625,23 @@ button { cursor: pointer; background: none; border: 0; }
 .row-titles { min-width: 0; }
 .row-sub { margin-top: 2px; font-size: 0.85rem; color: var(--text-dimmer); }
 
-.row-nav { display: flex; gap: 8px; margin-left: auto; }
+.row-titles { margin-right: auto; }
+
+.row-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--text-dim);
+  white-space: nowrap;
+  transition: color 0.2s ease;
+}
+
+.row-more:hover { color: var(--text); }
+.row-more .icon { width: 1em; height: 1em; }
+
+.row-nav { display: flex; gap: 8px; }
 
 .row-track {
   display: grid;
@@ -1344,6 +1406,53 @@ button { cursor: pointer; background: none; border: 0; }
   .search-input { font-size: 16px; padding-right: 36px; }
   .search:focus-within { flex-basis: auto; }
   .search-kbd { display: none; }
+}
+
+/* ─── PHONE NAVIGATION ─── */
+
+@media (max-width: 720px) {
+  .nav { display: none; }
+
+  .tabbar {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 50;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    height: calc(58px + var(--safe-bottom));
+    padding-bottom: var(--safe-bottom);
+    border-top: 1px solid var(--border);
+    background: rgba(10, 10, 16, 0.86);
+    backdrop-filter: blur(16px) saturate(140%);
+    -webkit-backdrop-filter: blur(16px) saturate(140%);
+  }
+
+  .tab {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    font-size: 0.68rem;
+    font-weight: 500;
+    color: var(--text-dimmer);
+  }
+
+  .tab .icon { width: 22px; height: 22px; stroke-width: 1.9; }
+  .tab[aria-current='page'] { color: var(--accent); }
+
+  /* Keep the last of the page clear of the bar. */
+  body { padding-bottom: calc(58px + var(--safe-bottom)); }
+  .footer { padding-bottom: 28px; }
+
+  /* Under 16px, iOS Safari zooms the page in when a field gets focus. */
+  .select select { font-size: 16px; }
+}
+
+/* Nothing but the video while watching in landscape. */
+@media (orientation: landscape) and (max-height: 540px) {
+  [data-view='player'] .tabbar { display: none; }
+  [data-view='player'] { padding-bottom: 0; }
 }
 
 /* ─── MOTION ─── */

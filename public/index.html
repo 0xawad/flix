@@ -17,7 +17,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Flix">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="stylesheet" href="/css/style.css?v=d28c5406ca">
+  <link rel="stylesheet" href="/css/style.css?v=dd1d9aa9a2">
 </head>
 <body>
 
@@ -36,12 +36,19 @@
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3.5v11"/><polyline points="7.5 10 12 14.5 16.5 10"/><path d="M4.5 15.5v3a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3"/></symbol>
     <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 3v12"/><polyline points="7.5 7.5 12 3 16.5 7.5"/><path d="M8 10.5H6.5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2H16"/></symbol>
     <symbol id="i-add" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5h-4v-6h-5v6h-4A1.5 1.5 0 0 1 4 19z"/></symbol>
+    <symbol id="i-tv" viewBox="0 0 24 24"><rect x="3" y="6.5" width="18" height="12.5" rx="2"/><polyline points="8 3 12 6.5 16 3"/></symbol>
     <symbol id="i-film" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="7" y1="4" x2="7" y2="20"/><line x1="17" y1="4" x2="17" y2="20"/><line x1="3" y1="12" x2="21" y2="12"/></symbol>
   </svg>
 
   <header class="topbar" id="topbar">
     <div class="topbar-inner">
       <a class="logo" href="#/" aria-label="Flix home">flix<span class="logo-dot"></span></a>
+      <nav class="nav" aria-label="Main">
+        <a class="nav-link" href="#/" data-nav="home">Home</a>
+        <a class="nav-link" href="#/movies" data-nav="movie">Movies</a>
+        <a class="nav-link" href="#/series" data-nav="tv">Series</a>
+      </nav>
       <form class="search" id="search-form" role="search" autocomplete="off">
         <svg class="icon search-icon" aria-hidden="true"><use href="#i-search"/></svg>
         <input class="search-input" id="search-input" type="search" name="q" placeholder="Search movies & TV" aria-label="Search movies and TV" enterkeyhint="search" maxlength="100">
@@ -59,6 +66,7 @@
   <main class="main" id="main" tabindex="-1">
     <section class="view" id="view-home" aria-label="Home"></section>
     <section class="view" id="view-search" aria-label="Search results"></section>
+    <section class="view" id="view-browse" aria-label="Browse"></section>
     <section class="view" id="view-title" aria-label="Title details"></section>
     <section class="view" id="view-player" aria-label="Player"></section>
   </main>
@@ -69,6 +77,13 @@
       <span>Film and series data from <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer">TMDB</a>. This product uses the TMDB API but is not endorsed or certified by TMDB.</span>
     </div>
   </footer>
+
+  <!-- Phones get the same three links as a bottom tab bar. -->
+  <nav class="tabbar" aria-label="Main">
+    <a class="tab" href="#/" data-nav="home"><svg class="icon" aria-hidden="true"><use href="#i-home"/></svg>Home</a>
+    <a class="tab" href="#/movies" data-nav="movie"><svg class="icon" aria-hidden="true"><use href="#i-film"/></svg>Movies</a>
+    <a class="tab" href="#/series" data-nav="tv"><svg class="icon" aria-hidden="true"><use href="#i-tv"/></svg>Series</a>
+  </nav>
 
   <div class="verify-overlay hidden" id="verify-overlay" role="dialog" aria-modal="true" aria-labelledby="verify-title">
     <div class="verify-box">
@@ -91,6 +106,6 @@
     </div>
   </dialog>
 
-  <script src="/js/app.js?v=39ba256c22"></script>
+  <script src="/js/app.js?v=a4a3d2f05b"></script>
 </body>
 </html>
