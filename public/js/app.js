@@ -410,16 +410,19 @@ function seasonPillsHTML(seasons, active, { asLinks, tvId }) {
 let homeBuilt = false;
 
 const ROWS = [
-  { id: 'trending', title: 'Top 10 this week', url: '/api/trending', ranked: true },
-  { id: 'movies', title: 'Popular movies', url: '/api/trending?type=movie' },
-  { id: 'series', title: 'Popular series', url: '/api/trending?type=tv' },
+  { id: 'trending', title: 'Top 10 this week', sub: 'The most watched movies and series right now', url: '/api/trending', ranked: true },
+  { id: 'movies', title: 'Popular movies', sub: 'What people are watching in film this week', url: '/api/trending?type=movie' },
+  { id: 'series', title: 'Popular series', sub: 'The shows everyone is following this week', url: '/api/trending?type=tv' },
 ];
 
-function rowHTML(id, title, inner, { ranked = false } = {}) {
+function rowHTML(id, title, inner, { ranked = false, sub = '' } = {}) {
   return `
     <section class="row" id="row-${id}" aria-labelledby="row-${id}-title">
       <div class="row-head">
-        <h2 class="row-title" id="row-${id}-title">${escape(title)}</h2>
+        <div class="row-titles">
+          <h2 class="row-title" id="row-${id}-title">${escape(title)}</h2>
+          ${sub ? `<p class="row-sub">${escape(sub)}</p>` : ''}
+        </div>
         <div class="row-nav">
           <button class="icon-btn" type="button" data-scroll="-1" aria-label="Scroll left" disabled>${icon('left')}</button>
           <button class="icon-btn" type="button" data-scroll="1" aria-label="Scroll right">${icon('right')}</button>
@@ -517,7 +520,10 @@ function renderHero(items) {
         <div class="hero-picker">
           ${items.map((item, i) => `
             <button class="hero-pick" type="button" data-hero="${i}" aria-label="Show ${escape(titleOf(item))}" aria-current="${i === 0}">
-              <span class="hero-pick-thumb">${imgHTML(item.backdrop_path, '', { kind: 'thumb', sizes: '132px' })}</span>
+              <span class="hero-pick-thumb">
+                ${imgHTML(item.backdrop_path, '', { kind: 'thumb', sizes: '132px' })}
+                <span class="hero-pick-title">${escape(titleOf(item))}</span>
+              </span>
               <span class="hero-pick-bar"><i></i></span>
             </button>`).join('')}
         </div>` : ''}
