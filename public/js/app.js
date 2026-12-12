@@ -5,23 +5,53 @@
 
 const IMG = 'https://image.tmdb.org/t/p';
 
+// Embed providers, best first. Every provider takes TMDB ids and autoplays.
+// `sandbox` is set only where playback survives it; it blocks pop-ups and
+// top-level redirects from the provider.
 const SOURCES = [
   {
-    name: 'Peachify',
-    movie: (id) => `https://peachify.top/embed/movie/${id}`,
-    tv: (id, s, e) => `https://peachify.top/embed/tv/${id}/${s}/${e}`,
-  },
-  {
+    id: 'vidfast',
     name: 'VidFast',
-    movie: (id) => `https://vidfast.vc/movie/${id}`,
-    tv: (id, s, e) => `https://vidfast.vc/tv/${id}/${s}/${e}`,
+    movie: (id) => `https://vidfast.vc/movie/${id}?autoPlay=true&theme=%2322c55e`,
+    tv: (id, s, e) => `https://vidfast.vc/tv/${id}/${s}/${e}?autoPlay=true&theme=%2322c55e`,
   },
   {
+    id: 'cinesrc',
+    name: 'CineSrc',
+    sandbox: 'allow-scripts allow-same-origin allow-forms allow-presentation allow-orientation-lock allow-pointer-lock',
+    movie: (id) => `https://cinesrc.st/embed/movie/${id}?autoplay=true&prioritize=true&color=%2322c55e`,
+    tv: (id, s, e) => `https://cinesrc.st/embed/tv/${id}?s=${s}&e=${e}&autoplay=true&autonext=false&autoskip=true&prioritize=true&color=%2322c55e`,
+  },
+  {
+    id: 'vidzee',
+    name: 'VidZee',
+    movie: (id) => `https://player.vidzee.wtf/embed/movie/${id}`,
+    tv: (id, s, e) => `https://player.vidzee.wtf/embed/tv/${id}/${s}/${e}`,
+  },
+  {
+    id: 'vidnest',
     name: 'VidNest',
     movie: (id) => `https://vidnest.fun/movie/${id}`,
     tv: (id, s, e) => `https://vidnest.fun/tv/${id}/${s}/${e}`,
   },
 ];
+
+// Remembers the last server the viewer picked, by stable provider id.
+const SOURCE_KEY = 'flix:source';
+
+function preferredSourceIndex() {
+  try {
+    const index = SOURCES.findIndex((s) => s.id === localStorage.getItem(SOURCE_KEY));
+    if (index >= 0) return index;
+  } catch { /* storage blocked */ }
+  return 0;
+}
+
+function rememberSourceIndex(index) {
+  try {
+    localStorage.setItem(SOURCE_KEY, SOURCES[index].id);
+  } catch { /* storage blocked */ }
+}
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -1000,7 +1030,7 @@ async function showTitleSeason(route) {
 
 // ─── PLAYER ───
 
-const player = { key: null, data: null, sourceIndex: 0, listSeason: null };
+const player = { key: null, data: null, sourceIndex: preferredSourceIndex(), listSeason: null };
 
 function renderPlayer(route) {
   showView('player');
@@ -1142,18 +1172,22 @@ function renderSources() {
 
 function loadSource(route) {
   const src = SOURCES[player.sourceIndex];
-  setPlayerSrc(route.type === 'tv' ? src.tv(route.id, route.season, route.episode) : src.movie(route.id));
+  setPlayerSrc(
+    route.type === 'tv' ? src.tv(route.id, route.season, route.episode) : src.movie(route.id),
+    src.sandbox,
+  );
 }
 
 // Changing an existing iframe's src adds a browser-history entry, so Back
 // would step the embed back instead of leaving the player. A freshly inserted
 // iframe's first navigation adds no entry, so insert a new one per load.
-function setPlayerSrc(url) {
+function setPlayerSrc(url, sandbox) {
   const frame = $('#player-frame');
   if (!frame) return;
   frame.innerHTML = '';
   if (!url) return;
   const iframe = document.createElement('iframe');
+  if (sandbox) iframe.setAttribute('sandbox', sandbox);
   iframe.src = url;
   iframe.title = 'Video player';
   iframe.allow = 'autoplay; fullscreen; encrypted-media; picture-in-picture';
@@ -1276,6 +1310,7 @@ document.addEventListener('click', (e) => {
   const source = e.target.closest('[data-source]');
   if (source && current?.name === 'player') {
     player.sourceIndex = Number(source.dataset.source);
+    rememberSourceIndex(player.sourceIndex);
     renderSources();
     loadSource(current);
     return;

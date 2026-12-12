@@ -80,7 +80,9 @@ Everything comes from the URL hash. `onRoute()` (on `hashchange`) parses it and 
 API responses are memoized for the page's lifetime (`api()`), and hovering a card prefetches its details. Scroll positions are restored on back and forward. The top bar links Home, Movies and Series; on phones the same links are a bottom tab bar. Keyboard: `/` focuses search, `Esc` goes back, and `N` plays the next episode.
 
 ### Player
-- Each source in `SOURCES` builds a movie or TV embed URL from TMDB ids.
+- Sources are ordered by playback speed and reliability: **VidFast**, **CineSrc**, **VidZee** and **VidNest**. Each builds its embed URL from TMDB ids, autoplays, and is themed to the app accent where the provider supports it.
+- **CineSrc** runs in a sandboxed iframe, which blocks its pop-ups and top-level redirects while keeping playback and fullscreen. Providers that need unsandboxed storage stay unsandboxed.
+- The chosen server is remembered in `localStorage` under `flix:source`, so it survives reloads and follows the viewer from title to title.
 - Each load inserts a **fresh iframe** (`setPlayerSrc`), because changing an existing iframe's `src` adds a browser-history entry and breaks Back. Leaving the player removes the iframe.
 
 ### Install as an app
