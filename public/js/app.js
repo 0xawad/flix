@@ -88,6 +88,7 @@ function ratingHTML(vote) {
 const IMG_SIZES = {
   poster: [['w185', 185], ['w342', 342], ['w500', 500]],
   backdrop: [['w780', 780], ['w1280', 1280]],
+  thumb: [['w300', 300], ['w780', 780]],
   still: [['w185', 185], ['w300', 300]],
 };
 
@@ -96,7 +97,7 @@ function imgHTML(path, alt, { kind = 'poster', sizes = '200px', eager = false, c
   if (!path) return `<div class="no-image">${icon('film')}</div>`;
   const set = IMG_SIZES[kind];
   const srcset = set.map(([size, w]) => `${IMG}/${size}${path} ${w}w`).join(', ');
-  const src = `${IMG}/${set[Math.min(1, set.length - 1)][0]}${path}`;
+  const src = `${IMG}/${set[kind === 'thumb' ? 0 : Math.min(1, set.length - 1)][0]}${path}`;
   return `<img class="fade ${cls}" src="${src}" srcset="${srcset}" sizes="${sizes}" alt="${escape(alt)}" `
     + `${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">`;
 }
@@ -321,22 +322,28 @@ const historyEntry = (type, id) => readHistory().find((e) => e.media_type === ty
 
 // ─── SHARED PIECES ───
 
-// Matches the card widths in CSS: row tracks are clamp(132px, 14vw, 186px),
-// the search grid is two columns on phones.
+// Matches the card widths in CSS: row tracks are clamp(132px, 14vw, 186px)
+// (a ranked card is wider, so its poster comes out the same size), the search grid is two columns
+// on phones.
 const CARD_SIZES = {
   row: '(max-width: 943px) 132px, (max-width: 1328px) 14vw, 186px',
+  ranked: '(max-width: 936px) 132px, (max-width: 1327px) 14vw, 186px',
   grid: '(max-width: 520px) 46vw, 200px',
 };
 
-function cardHTML(item, { sub, accent = false, to, removable = false, eager = false, inGrid = false } = {}) {
+// `rank` turns the card into a ranked one, with a large numeral beside the poster.
+function cardHTML(item, { sub, accent = false, to, removable = false, eager = false, inGrid = false, rank = 0 } = {}) {
   const type = item.media_type;
   const title = titleOf(item);
   const subtitle = sub ?? [yearOf(item), typeLabel(type)].filter(Boolean).join(' · ');
+  const sizes = rank ? CARD_SIZES.ranked : inGrid ? CARD_SIZES.grid : CARD_SIZES.row;
   return `
-    <div class="card">
-      <a class="card-link" href="${to || href.title(type, item.id)}" data-type="${type}" data-id="${item.id}">
+    <div class="card${rank ? ' card--ranked' : ''}" data-type="${type}">
+      <a class="card-link" href="${to || href.title(type, item.id)}" data-type="${type}" data-id="${item.id}"${rank ? ` aria-label="${rank}. ${escape(title)}"` : ''}>
+        ${rank ? `<span class="card-rank${rank > 9 ? ' card-rank--wide' : ''}" aria-hidden="true">${rank}</span>` : ''}
         <div class="card-poster">
-          ${imgHTML(item.poster_path, title, { sizes: inGrid ? CARD_SIZES.grid : CARD_SIZES.row, eager })}
+          ${imgHTML(item.poster_path, title, { sizes, eager })}
+          ${item.vote_average ? `<span class="card-rating">${icon('star')}${item.vote_average.toFixed(1)}</span>` : ''}
           <span class="card-play">${icon('play')}</span>
         </div>
         <div class="card-title">${escape(title)}</div>
@@ -403,12 +410,12 @@ function seasonPillsHTML(seasons, active, { asLinks, tvId }) {
 let homeBuilt = false;
 
 const ROWS = [
-  { id: 'trending', title: 'Trending now', url: '/api/trending' },
+  { id: 'trending', title: 'Top 10 this week', url: '/api/trending', ranked: true },
   { id: 'movies', title: 'Popular movies', url: '/api/trending?type=movie' },
   { id: 'series', title: 'Popular series', url: '/api/trending?type=tv' },
 ];
 
-function rowHTML(id, title, inner) {
+function rowHTML(id, title, inner, { ranked = false } = {}) {
   return `
     <section class="row" id="row-${id}" aria-labelledby="row-${id}-title">
       <div class="row-head">
@@ -418,7 +425,7 @@ function rowHTML(id, title, inner) {
           <button class="icon-btn" type="button" data-scroll="1" aria-label="Scroll right">${icon('right')}</button>
         </div>
       </div>
-      <div class="row-track">${inner}</div>
+      <div class="row-track${ranked ? ' row-track--ranked' : ''}">${inner}</div>
     </section>`;
 }
 
@@ -426,7 +433,10 @@ function renderHome(route) {
   showView('home');
   document.title = 'Flix';
   if (!homeBuilt) buildHome();
-  else renderContinueRow();
+  else {
+    renderContinueRow();
+    showHero(hero.index);
+  }
   restoreScroll(route);
 }
 
@@ -444,7 +454,7 @@ async function buildHome() {
     </div>
     <div class="rows">
       <div id="row-continue-slot"></div>
-      ${ROWS.map((r) => rowHTML(r.id, r.title, skeletonCards(8))).join('')}
+      ${ROWS.map((r) => rowHTML(r.id, r.title, skeletonCards(8), r)).join('')}
     </div>`;
   renderContinueRow();
 
@@ -456,8 +466,7 @@ async function buildHome() {
   }
 
   const trending = results[0].status === 'fulfilled' ? results[0].value.results : [];
-  const featured = trending.find((i) => i.backdrop_path) || null;
-  renderHero(featured);
+  renderHero(trending.filter((i) => i.backdrop_path).slice(0, HERO_MAX));
 
   ROWS.forEach((row, i) => {
     const section = $(`#row-${row.id}`, el);
@@ -467,49 +476,88 @@ async function buildHome() {
       track.innerHTML = `<p class="page-sub">Couldn't load this row.</p>`;
       return;
     }
-    const items = res.value.results.filter((item) => !(i === 0 && featured && item.id === featured.id));
+    const items = row.ranked ? res.value.results.slice(0, 10) : res.value.results;
     if (!items.length) {
       section.remove();
       return;
     }
-    track.innerHTML = items.map((item, n) => cardHTML(item, { eager: i === 0 && n < 6 })).join('');
+    track.innerHTML = items
+      .map((item, n) => cardHTML(item, { eager: i === 0 && n < 6, rank: row.ranked ? n + 1 : 0 }))
+      .join('');
     fadeIn(track);
     updateRowNav(section);
   });
 }
 
-function renderHero(item) {
-  const hero = $('#home-hero');
-  if (!hero) return;
-  if (!item) {
-    hero.remove();
+// The hero cycles through the week's top titles. Timing lives in CSS: the bar
+// under the current thumbnail fills, and its `animationend` moves to the next
+// one, so hovering (which pauses the animation) pauses the rotation too.
+const HERO_MAX = 5;
+const hero = { items: [], index: 0 };
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+function renderHero(items) {
+  const el = $('#home-hero');
+  if (!el) return;
+  if (!items.length) {
+    el.remove();
     $('.rows', dom.views.home).classList.add('rows-top');
     return;
   }
+  Object.assign(hero, { items, index: 0 });
+  el.classList.remove('is-loading');
+  el.innerHTML = `
+    ${items.map((item, i) => `
+      <div class="hero-slide${i ? '' : ' is-active'}">
+        ${imgHTML(item.backdrop_path, '', { kind: 'backdrop', sizes: '100vw', eager: i === 0, cls: 'hero-bg' })}
+      </div>`).join('')}
+    <div class="hero-content">
+      <div class="hero-inner" id="hero-text">${heroTextHTML(items[0], 0)}</div>
+      ${items.length > 1 ? `
+        <div class="hero-picker">
+          ${items.map((item, i) => `
+            <button class="hero-pick" type="button" data-hero="${i}" aria-label="Show ${escape(titleOf(item))}" aria-current="${i === 0}">
+              <span class="hero-pick-thumb">${imgHTML(item.backdrop_path, '', { kind: 'thumb', sizes: '132px' })}</span>
+              <span class="hero-pick-bar"><i></i></span>
+            </button>`).join('')}
+        </div>` : ''}
+    </div>`;
+  fadeIn(el);
+}
+
+function heroTextHTML(item, i) {
   const type = item.media_type;
-  const title = titleOf(item);
   const entry = historyEntry(type, item.id);
   const playTo = type === 'movie'
     ? href.watch('movie', item.id)
     : href.watch('tv', item.id, entry?.season || 1, entry?.episode || 1);
-  hero.classList.remove('is-loading');
-  hero.innerHTML = `
-    ${imgHTML(item.backdrop_path, '', { kind: 'backdrop', sizes: '100vw', eager: true, cls: 'hero-bg' })}
-    <div class="hero-content"><div class="hero-inner">
-      <div class="eyebrow">#1 trending this week</div>
-      <h1 class="hero-title">${escape(title)}</h1>
-      <div class="meta">
-        ${ratingHTML(item.vote_average)}
-        ${yearOf(item) ? `<span>${yearOf(item)}</span>` : ''}
-        <span>${typeLabel(type)}</span>
-      </div>
-      ${item.overview ? `<p class="hero-overview">${escape(item.overview)}</p>` : ''}
-      <div class="actions">
-        <a class="btn btn-primary" href="${playTo}">${icon('play')}${entry && type === 'tv' ? `Continue S${entry.season} · E${entry.episode}` : 'Play'}</a>
-        <a class="btn btn-ghost" href="${href.title(type, item.id)}">${icon('info')}More info</a>
-      </div>
-    </div></div>`;
-  fadeIn(hero);
+  return `
+    <div class="eyebrow"><span class="eyebrow-rank">#${i + 1}</span>Trending this week</div>
+    <h1 class="hero-title">${escape(titleOf(item))}</h1>
+    <div class="meta">
+      ${ratingHTML(item.vote_average)}
+      ${yearOf(item) ? `<span>${yearOf(item)}</span>` : ''}
+      <span>${typeLabel(type)}</span>
+    </div>
+    ${item.overview ? `<p class="hero-overview">${escape(item.overview)}</p>` : ''}
+    <div class="actions">
+      <a class="btn btn-primary" href="${playTo}">${icon('play')}${entry && type === 'tv' ? `Continue S${entry.season} · E${entry.episode}` : 'Play'}</a>
+      <a class="btn btn-ghost" href="${href.title(type, item.id)}">${icon('info')}More info</a>
+    </div>`;
+}
+
+function showHero(i) {
+  const el = $('#home-hero');
+  if (!el || !hero.items[i]) return;
+  hero.index = i;
+  $$('.hero-slide', el).forEach((slide, n) => slide.classList.toggle('is-active', n === i));
+  $$('.hero-pick', el).forEach((pick, n) => pick.setAttribute('aria-current', n === i));
+  const text = $('#hero-text', el);
+  text.innerHTML = heroTextHTML(hero.items[i], i);
+  // Restart the entrance animation.
+  text.classList.remove('is-entering');
+  void text.offsetWidth;
+  text.classList.add('is-entering');
 }
 
 function renderContinueRow() {
@@ -545,7 +593,8 @@ function updateRowNav(section) {
 
 // ─── SEARCH ───
 
-const search = { q: null, page: 0, totalPages: 0, keys: new Set(), loading: false };
+const search = { q: null, page: 0, totalPages: 0, keys: new Set(), loading: false, filter: 'all' };
+const SEARCH_FILTERS = [['all', 'All'], ['movie', 'Movies'], ['tv', 'Series']];
 
 function renderSearch(route) {
   showView('search');
@@ -559,7 +608,7 @@ function renderSearch(route) {
 }
 
 async function runSearch(q) {
-  Object.assign(search, { q, page: 0, totalPages: 0, keys: new Set(), loading: true });
+  Object.assign(search, { q, page: 0, totalPages: 0, keys: new Set(), loading: true, filter: 'all' });
   const el = dom.views.search;
   el.innerHTML = `
     <div class="page">
@@ -567,6 +616,7 @@ async function runSearch(q) {
         <h1 class="page-title">Results for “${escape(q)}”</h1>
         <span class="page-sub" id="search-count"></span>
       </div>
+      <div class="pills filters hidden" id="search-filters" role="group" aria-label="Filter results"></div>
       <div class="grid" id="search-grid">${skeletonCards(12)}</div>
       <div class="load-more hidden" id="search-more-wrap">
         <button class="btn btn-ghost" type="button" data-action="load-more">Load more</button>
@@ -603,7 +653,21 @@ function appendResults(data) {
 
   if (!total) {
     grid.outerHTML = stateHTML(`No matches for “${search.q}”`, 'Check the spelling or try another title.');
+    return;
   }
+  renderSearchFilters();
+}
+
+function renderSearchFilters() {
+  const keys = [...search.keys];
+  const counts = { all: keys.length, movie: keys.filter((k) => k.startsWith('movie:')).length };
+  counts.tv = counts.all - counts.movie;
+  const box = $('#search-filters');
+  // Filtering only helps when the results mix both kinds.
+  box.classList.toggle('hidden', !counts.movie || !counts.tv);
+  box.innerHTML = SEARCH_FILTERS.map(([key, label]) =>
+    `<button class="pill" type="button" data-filter="${key}" aria-pressed="${key === search.filter}">${label}<span class="pill-count">${counts[key]}</span></button>`).join('');
+  $('#search-grid').dataset.filter = search.filter;
 }
 
 async function loadMore(btn) {
@@ -1021,6 +1085,26 @@ document.addEventListener('click', (e) => {
     return;
   }
 
+  const pick = e.target.closest('[data-hero]');
+  if (pick) {
+    showHero(Number(pick.dataset.hero));
+    return;
+  }
+
+  const filter = e.target.closest('[data-filter]');
+  if (filter && current?.name === 'search') {
+    search.filter = filter.dataset.filter;
+    renderSearchFilters();
+    return;
+  }
+
+  if (e.target.closest('.skip-link')) {
+    // A real #main link would be read as a route.
+    e.preventDefault();
+    $('#main').focus();
+    return;
+  }
+
   const source = e.target.closest('[data-source]');
   if (source && current?.name === 'player') {
     player.sourceIndex = Number(source.dataset.source);
@@ -1043,6 +1127,12 @@ document.addEventListener('click', (e) => {
   else if (action === 'retry-home') { homeBuilt = false; renderHome(current); }
   else if (action === 'retry-title') { titlePage.key = null; renderTitle(current); }
   else if (action === 'retry-season') { titlePage.season = null; showTitleSeason(current); }
+});
+
+// The hero advances when the current thumbnail's progress bar finishes.
+document.addEventListener('animationend', (e) => {
+  if (e.animationName !== 'hero-progress' || reducedMotion.matches) return;
+  showHero((hero.index + 1) % hero.items.length);
 });
 
 // Row arrows follow the scroll position.

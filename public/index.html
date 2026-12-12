@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://image.tmdb.org" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Righteous&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
@@ -17,9 +17,11 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Flix">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="stylesheet" href="/css/style.css?v=e38b547d58">
+  <link rel="stylesheet" href="/css/style.css?v=df03cb620e">
 </head>
 <body>
+
+  <a class="skip-link" href="#main">Skip to content</a>
 
   <svg class="sprite" aria-hidden="true">
     <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7.5"/><line x1="20.5" y1="20.5" x2="16.4" y2="16.4"/></symbol>
@@ -54,12 +56,19 @@
     </div>
   </header>
 
-  <main class="main" id="main">
+  <main class="main" id="main" tabindex="-1">
     <section class="view" id="view-home" aria-label="Home"></section>
     <section class="view" id="view-search" aria-label="Search results"></section>
     <section class="view" id="view-title" aria-label="Title details"></section>
     <section class="view" id="view-player" aria-label="Player"></section>
   </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <span class="footer-logo">flix</span>
+      <span>Film and series data from <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer">TMDB</a>. This product uses the TMDB API but is not endorsed or certified by TMDB.</span>
+    </div>
+  </footer>
 
   <div class="verify-overlay hidden" id="verify-overlay" role="dialog" aria-modal="true" aria-labelledby="verify-title">
     <div class="verify-box">
@@ -82,6 +91,6 @@
     </div>
   </dialog>
 
-  <script src="/js/app.js?v=310612490c"></script>
+  <script src="/js/app.js?v=3d18111589"></script>
 </body>
 </html>

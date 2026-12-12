@@ -23,6 +23,7 @@ browser ──► Pages (public/)          static HTML/CSS/JS
 | `functions/api/_middleware.js` | Runs before every `/api/*` request |
 | `functions/api/**` | One file per route (file-based routing) |
 | `lib/tmdb.js` | TMDB auth, fetch, error mapping, response shaping, edge cache |
+| `scripts/preview.js` | `npm run preview`: serves `public/` with sample `/api` data, for UI work without a TMDB key |
 | `test/` | `node:test` suite for `lib/` and `functions/` (`npm test`) |
 
 ## API
@@ -56,8 +57,8 @@ On a `401` with `challenge`, the client loads Turnstile, renders the widget in a
 ## Client
 
 ### Views
-- **Home**: the #1 trending title with a backdrop as the hero, then Continue watching, Trending now, Popular movies and Popular series as horizontal rows.
-- **Search**: a poster grid with "Load more".
+- **Home**: a hero that cycles through the week's top five titles (thumbnails pick one; hovering pauses it; it doesn't auto-advance under reduced motion), then Continue watching, a ranked Top 10, Popular movies and Popular series as horizontal rows.
+- **Search**: a poster grid with "Load more", and All / Movies / Series filters when the results mix both kinds.
 - **Title page** (movies and series): backdrop, poster, rating, year, runtime or season count, genres and overview. The play button says "Continue S·E" when you've already started a series. Series get season pills and an episode list with thumbnails, and upcoming episodes show "Airs …".
 - **Player**: a theater-style 16:9 frame, server switcher, Next episode (button or `N`), and the season's episodes underneath.
 

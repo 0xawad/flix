@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "flix-preview",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["scripts/preview.js", "8788"],
+      "port": 8788
+    }
+  ]
+}
