@@ -23,6 +23,12 @@ const SOURCES = [
     tv: (id, s, e) => `https://cinesrc.st/embed/tv/${id}?s=${s}&e=${e}&autoplay=true&autonext=false&autoskip=true&prioritize=true&color=%2322c55e`,
   },
   {
+    id: 'vidrock',
+    name: 'VidRock',
+    movie: (id) => `https://vidrock.net/movie/${id}?autoplay=true`,
+    tv: (id, s, e) => `https://vidrock.net/tv/${id}/${s}/${e}?autoplay=true`,
+  },
+  {
     id: 'vidzee',
     name: 'VidZee',
     movie: (id) => `https://player.vidzee.wtf/embed/movie/${id}`,
